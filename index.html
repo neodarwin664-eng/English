@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Word Quest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.json">
+<title>Word Quest</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#0b0b18;color:#e0e0e0;max-width:480px;margin:0 auto;min-height:100vh;overflow-x:hidden;padding-bottom:80px}
+
+/* 顶栏 */
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#12122a;position:sticky;top:0;z-index:10}
+.level-row{display:flex;align-items:center;gap:8px}
+.level-ico{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#a855f7);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800}
+.level-txt{font-size:11px;color:#a78bfa;line-height:1.2}
+.level-txt b{display:block;font-size:14px;color:#e0e0e0}
+.top-stats{display:flex;gap:14px;font-size:12px;text-align:center}
+.top-stats .v{font-size:17px;font-weight:800;color:#a855f7}
+.top-stats .l{font-size:10px;color:#555}
+
+/* 体力条 */
+.hp-row{display:flex;align-items:center;gap:6px;padding:4px 16px;background:#12122a;font-size:13px}
+.hp-hearts{letter-spacing:2px}
+.hp-bar-o{flex:1;height:6px;background:#2a2a4a;border-radius:3px}
+.hp-bar-i{height:100%;background:linear-gradient(90deg,#22c55e,#10b981);border-radius:3px;transition:width .4s}
+
+/* XP条 */
+.xp-row{display:flex;align-items:center;gap:6px;padding:4px 16px 10px;font-size:11px;color:#666}
+.xp-row .bar{flex:1;height:4px;background:#1a1a3a;border-radius:2px}
+.xp-row .bar div{height:100%;background:linear-gradient(90deg,#7c3aed,#a855f7);border-radius:2px;transition:width .5s}
+
+/* 连击漂浮 */
+.combo-float{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:50;display:none}
+.combo-float.show{display:block;animation:comboPop .8s forwards}
+.combo-num{font-size:60px;font-weight:900;text-align:center;background:linear-gradient(180deg,#f59e0b,#ef4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.combo-sub{text-align:center;color:#f59e0b;font-size:14px;margin-top:-8px}
+@keyframes comboPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}30%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.3)}}
+
+/* 标签切换 */
+.tabs{display:flex;gap:6px;padding:10px 16px;overflow-x:auto}
+.tabs button{flex-shrink:0;padding:7px 14px;border-radius:16px;border:1.5px solid #2a2a4a;background:transparent;color:#666;font-size:13px;cursor:pointer;white-space:nowrap}
+.tabs button.on{border-color:#7c3aed;color:#a855f7;background:rgba(124,58,237,.1)}
+
+/* 面板 */
+.panel{display:none;padding:0 14px}
+.panel.on{display:block}
+
+/* 任务卡片 */
+.card{background:#12122a;border-radius:16px;padding:18px;margin-bottom:12px;border:1px solid #1e1e3a}
+.card.onfire{border-color:#7c3aed;box-shadow:0 0 18px rgba(124,58,237,.12)}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.card-title{font-size:15px;font-weight:700}
+.card-reward{font-size:11px;padding:4px 10px;border-radius:8px}
+.rw-gold{background:rgba(245,158,11,.15);color:#f59e0b}
+.rw-purple{background:rgba(168,85,247,.15);color:#a855f7}
+.rw-green{background:rgba(34,197,94,.15);color:#22c55e}
+.card-word{font-size:22px;font-weight:800;text-align:center;padding:10px 0}
+.card-hint{font-size:12px;color:#555;margin-bottom:8px}
+.card input{width:100%;padding:13px;background:#0b0b18;border:1.5px solid #1e1e3a;border-radius:10px;color:#e0e0e0;font-size:15px;font-family:inherit;-webkit-appearance:none}
+.card input:focus{outline:none;border-color:#7c3aed}
+.card .btn{width:100%;padding:13px;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;margin-top:10px;letter-spacing:.5px;-webkit-appearance:none}
+.btn-primary{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff}
+.btn-danger{background:linear-gradient(135deg,#ef4444,#dc2626)}
+.btn-gold{background:linear-gradient(135deg,#f59e0b,#d97706);color:#000}
+.btn:active{opacity:.8}
+
+.result{display:none;margin-top:12px;padding:14px;background:#0b0b18;border-radius:10px;font-size:14px;line-height:1.7}
+.result.show{display:block}
+.rs{font-size:38px;font-weight:900;text-align:center;margin:6px 0}
+.good{color:#22c55e}.ok{color:#f59e0b}.bad{color:#ef4444}
+
+/* 计时器 */
+.timer-bar{display:none;height:4px;background:#2a2a4a;border-radius:2px;margin-top:8px}
+.timer-bar.on{display:block}
+.timer-bar div{height:100%;background:#7c3aed;border-radius:2px;transition:width 1s linear}
+.timer-bar.urg div{background:#ef4444}
+
+/* Boss */
+.boss-card{border-color:#ef4444!important;box-shadow:0 0 24px rgba(239,68,68,.2)!important}
+.boss-card .card-title{color:#ef4444}
+
+/* 成就 toast */
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#12122a;border:2px solid #f59e0b;border-radius:14px;padding:12px 22px;z-index:100;text-align:center;display:none;animation:td .4s}
+.toast.show{display:block}
+.toast .ico{font-size:30px}
+.toast .txt{font-weight:700;color:#f59e0b}
+@keyframes td{from{transform:translateX(-50%)translateY(-60px);opacity:0}}
+
+/* XP飘字 */
+.xp-pop{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);color:#a855f7;font-weight:800;font-size:18px;z-index:100;pointer-events:none;animation:xpUp .9s forwards;display:none}
+.xp-pop.show{display:block}
+@keyframes xpUp{0%{opacity:1;transform:translateX(-50%)translateY(0)}100%{opacity:0;transform:translateX(-50%)translateY(-40px)}}
+
+/* 道具栏 */
+.items-row{display:flex;gap:8px;padding:8px 16px;overflow-x:auto}
+.item-badge{flex-shrink:0;display:flex;align-items:center;gap:4px;padding:5px 10px;background:#1a1a3a;border-radius:10px;font-size:12px;cursor:pointer;border:1px solid transparent}
+.item-badge.on{border-color:#7c3aed}
+
+/* 统计 */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat-cell{background:#12122a;border-radius:12px;padding:14px;text-align:center}
+.stat-cell .n{font-size:24px;font-weight:800;color:#a855f7}
+.stat-cell .la{font-size:11px;color:#555;margin-top:2px}
+.ach-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ach-chip{font-size:11px;padding:6px 10px;background:#1a1a3a;border-radius:8px;color:#666}
+.ach-chip.done{background:rgba(168,85,247,.15);color:#a855f7;border:1px solid #7c3aed}
+
+/* 底部 */
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;background:#12122a;border-top:1px solid #1e1e3a;padding:6px 0 10px;z-index:10}
+nav button{flex:1;background:none;border:none;color:#444;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+nav button .ni{font-size:19px}
+nav button.on{color:#a855f7}
+
+/* 弹窗 */
+.overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);z-index:99;align-items:center;justify-content:center}
+.overlay.show{display:flex}
+.modal{background:#12122a;border-radius:18px;padding:22px;width:calc(100%-40px);max-width:380px;border:1px solid #2a2a4a}
+.modal h3{font-size:16px;margin-bottom:10px}
+.modal input,.modal select{width:100%;padding:11px;background:#0b0b18;border:1.5px solid #1e1e3a;border-radius:10px;color:#e0e0e0;font-size:14px;margin-bottom:8px}
+.modal .btn-primary{margin-top:4px}
+.modal .btn-sec{width:100%;padding:13px;background:#2a2a4a;color:#888;border:none;border-radius:10px;font-size:14px;cursor:pointer;margin-top:6px}
+
+.flashcard{background:#12122a;border-radius:18px;padding:30px 20px;text-align:center;min-height:260px;display:flex;flex-direction:column;justify-content:center;border:1px solid #1e1e3a;cursor:pointer;user-select:none;transition:transform .15s}
+.flashcard:active{transform:scale(.98)}
+.flashcard .fc-word{font-size:32px;font-weight:800;margin-bottom:8px}
+.flashcard .fc-phonetic{font-size:14px;color:#777;margin-bottom:12px}
+.flashcard .fc-meaning{font-size:18px;color:#a78bfa;margin-bottom:4px}
+.flashcard .fc-tap{font-size:11px;color:#444;margin-top:16px}
+.mem-btns{display:flex;gap:8px;margin-top:14px}
+.mem-btns button{flex:1;padding:14px;border-radius:12px;border:none;font-size:15px;font-weight:700;cursor:pointer;-webkit-appearance:none}
+.mem-forgot{background:#2a1a1a;color:#ef4444;border:1px solid #3a1a1a}
+.mem-hard{background:#2a2a1a;color:#f59e0b;border:1px solid #3a3a1a}
+.mem-good{background:#1a2a1a;color:#22c55e;border:1px solid #1a3a1a}
+.mem-easy{background:#1a1a3a;color:#a855f7;border:1px solid #2a2a5a}
+.mem-deck-row{display:flex;gap:4px;padding:8px 0;overflow-x:auto}
+.mem-deck-row button{flex-shrink:0;padding:6px 12px;border-radius:10px;border:1.5px solid #1e1e3a;background:transparent;color:#666;font-size:11px;cursor:pointer;white-space:nowrap}
+.mem-deck-row button.on{border-color:#7c3aed;color:#a855f7}
+.mem-curve{display:flex;align-items:flex-end;gap:4px;height:60px;padding:8px 0}
+.mem-curve-bar{flex:1;background:#2a2a4a;border-radius:3px 3px 0 0;min-height:4px;position:relative;transition:height .3s}
+.mem-curve-bar.done{background:#7c3aed}
+.mem-curve-bar .lbl{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:9px;color:#555}
+.mem-mode-row{display:flex;gap:6px;padding:8px 0}
+.mem-mode-row button{flex:1;padding:8px;border-radius:10px;border:1.5px solid #1e1e3a;background:transparent;color:#666;font-size:12px;cursor:pointer}
+.mem-mode-row button.on{border-color:#7c3aed;color:#a855f7}
+</style>
+</head>
+<body>
+
+<!-- 顶栏 -->
+<div class="topbar">
+  <div class="level-row">
+    <div class="level-ico" id="lvIco">1</div>
+    <div class="level-txt"><b id="lvName">新手学徒</b><span id="lvNext">→ 100XP</span></div>
+  </div>
+  <div class="top-stats">
+    <div><div class="v" id="hdDiamond">0</div><div class="l">钻石</div></div>
+    <div><div class="v" id="hdStreak">0</div><div class="l">连击天</div></div>
+    <div><div class="v" id="hdCorrect">0</div><div class="l">正确</div></div>
+  </div>
+</div>
+
+<!-- 体力 -->
+<div class="hp-row">
+  <span id="hpHearts" class="hp-hearts">❤️❤️❤️</span>
+  <div class="hp-bar-o"><div class="hp-bar-i" id="hpBar" style="width:100%"></div></div>
+  <span style="font-size:11px;color:#555">体力</span>
+</div>
+
+<!-- XP -->
+<div class="xp-row">
+  <span>XP</span>
+  <div class="bar"><div id="xpFill" style="width:0%"></div></div>
+  <span id="xpLabel">0/100</span>
+</div>
+
+<!-- 道具 -->
+<div class="items-row" id="itemsRow"></div>
+
+<!-- 标签 -->
+<div class="tabs">
+  <button class="on" onclick="switchTab('quest')">每日任务</button>
+  <button onclick="switchTab('battle')">速翻</button>
+  <button onclick="switchTab('boss')" id="bossTab" style="display:none">BOSS战</button>
+  <button onclick="switchTab('memorize')">背诵</button>
+  <button onclick="switchTab('free')">自由练</button>
+  <button onclick="switchTab('stats')">统计</button>
+</div>
+
+<!-- 漂浮层 -->
+<div class="combo-float" id="comboFloat"><div class="combo-num" id="comboNum">3x</div><div class="combo-sub">COMBO!</div></div>
+<div class="xp-pop" id="xpPop"></div>
+<div class="toast" id="toast"></div>
+
+<!-- 面板: 每日任务 -->
+<div class="panel on" id="pnQuest">
+  <div class="card onfire" id="dailyCard">
+    <div class="card-header"><span class="card-title">今日挑战</span><span class="card-reward rw-gold">+25XP</span></div>
+    <div class="card-word" id="dailyWord">—</div>
+    <div class="card-hint" id="dailyHint"></div>
+    <input id="dailyInput" placeholder="输入答案..." autocomplete="off">
+    <button class="btn btn-primary" id="dailyBtn" onclick="submitDaily()">提交</button>
+    <div class="result" id="dailyResult"></div>
+  </div>
+  <div class="card" id="taskList">
+    <div class="card-header"><span class="card-title">每日任务</span></div>
+    <div style="font-size:13px;color:#555;line-height:2" id="tasksHTML"></div>
+  </div>
+</div>
+
+<!-- 面板: 速翻 -->
+<div class="panel" id="pnBattle">
+  <div class="card onfire">
+    <div class="card-header"><span class="card-title">速翻挑战</span><span class="card-reward rw-purple">+15XP</span></div>
+    <div class="card-word" id="speedWord">—</div>
+    <div class="card-hint" id="speedHint"></div>
+    <div class="timer-bar" id="timerBar"><div id="timerFill" style="width:100%"></div></div>
+    <input id="speedInput" placeholder="快速翻译..." autocomplete="off">
+    <button class="btn btn-primary" id="speedBtn" onclick="submitSpeed()">提交</button>
+    <div class="result" id="speedResult"></div>
+  </div>
+</div>
+
+<!-- 面板: Boss -->
+<div class="panel" id="pnBoss">
+  <div class="card boss-card" id="bossCard" style="display:none">
+    <div class="card-header"><span class="card-title">BOSS战</span><span class="card-reward rw-gold" style="background:rgba(239,68,68,.15);color:#ef4444">+50XP</span></div>
+    <div class="card-word" id="bossWord">—</div>
+    <div class="card-hint" id="bossHint"></div>
+    <input id="bossInput" placeholder="迎接挑战..." autocomplete="off">
+    <button class="btn btn-gold" id="bossBtn" onclick="submitBoss()">迎战</button>
+    <div class="result" id="bossResult"></div>
+  </div>
+</div>
+
+<!-- 面板: 自由练 -->
+<div class="panel" id="pnFree">
+  <div class="card">
+    <div class="card-header"><span class="card-title">自由练习</span><span class="card-reward rw-green">+10XP</span></div>
+    <input id="freeWord" placeholder="任意英文单词..." autocomplete="off" style="margin-bottom:6px">
+    <input id="freeSent" placeholder="用这个词造个句子..." autocomplete="off">
+    <button class="btn btn-primary" onclick="submitFree()">提交</button>
+    <div class="result" id="freeResult"></div>
+  </div>
+</div>
+
+<!-- 面板: 统计 -->
+<div class="panel" id="pnStats">
+  <div class="stat-grid">
+    <div class="stat-cell"><div class="n" id="stXP">0</div><div class="la">总经验</div></div>
+    <div class="stat-cell"><div class="n" id="stDiamond">0</div><div class="la">钻石</div></div>
+    <div class="stat-cell"><div class="n" id="stStreak">0</div><div class="la">最长连击天</div></div>
+    <div class="stat-cell"><div class="n" id="stCorrect">0</div><div class="la">累计正确</div></div>
+    <div class="stat-cell"><div class="n" id="stCombo">0</div><div class="la">最高连击</div></div>
+    <div class="stat-cell"><div class="n" id="stBoss">0</div><div class="la">Boss击败</div></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <div class="card-header"><span class="card-title">成就徽章</span></div>
+    <div class="ach-list" id="achList"></div>
+  </div>
+</div>
+
+<!-- 底部导航 -->
+<nav>
+  <button class="on" onclick="switchTab('quest');updateNav()"><span class="ni">📋</span>任务</button>
+  <button onclick="switchTab('battle');updateNav()"><span class="ni">⚡</span>速翻</button>
+  <button onclick="switchTab('memorize');updateNav()"><span class="ni">📖</span>背诵</button>
+  <button onclick="switchTab('free');updateNav()"><span class="ni">✏️</span>自由练</button>
+  <button onclick="switchTab('stats');updateNav()"><span class="ni">📊</span>统计</button>
+  <button onclick="showSettings()"><span class="ni">⚙️</span>设置</button>
+</nav>
+
+
+<div class="panel" id="pnMemorize">
+  <div class="mem-deck-row" id="memDeckRow"></div>
+  <div class="mem-mode-row">
+    <button class="on" id="memModeReview" onclick="memSetMode('review')">今日复习</button>
+    <button id="memModeLearn" onclick="memSetMode('learn')">学新词</button>
+    <button id="memModeAll" onclick="memSetMode('all')">全部</button>
+  </div>
+  <div class="progress" id="memProgRow">
+    <span id="memProgLabel">0/0</span>
+    <div class="bar"><div id="memProgBar" style="width:0%"></div></div>
+  </div>
+  <div class="mem-curve" id="memCurve"></div>
+  <div class="card" style="margin-top:6px">
+    <div class="flashcard" id="memCard" onclick="memFlip()">
+      <div class="fc-word" id="memWord">—</div>
+      <div class="fc-phonetic" id="memPhonetic"></div>
+      <div class="fc-meaning" id="memMeaning" style="display:none">—</div>
+      <div class="fc-tap">点击翻转查看释义</div>
+    </div>
+    <div class="mem-btns" id="memBtns" style="display:none">
+      <button class="mem-forgot" onclick="memRate(0)">忘记</button>
+      <button class="mem-hard" onclick="memRate(1)">困难</button>
+      <button class="mem-good" onclick="memRate(2)">良好</button>
+      <button class="mem-easy" onclick="memRate(3)">简单</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置弹窗 -->
+<div class="overlay" id="settingsOverlay">
+  <div class="modal">
+    <h3>设置</h3>
+    <input type="password" id="apiKeyInp" placeholder="DeepSeek API Key (sk-...)">
+    <input id="apiBaseInp" placeholder="https://api.deepseek.com" value="https://api.deepseek.com">
+    <button class="btn btn-primary" onclick="saveSettings()">保存</button>
+    <button class="btn-sec" onclick="closeSettings()">取消</button>
+  </div>
+</div>
+
+<script>
+// ═══════════ 状态 ═══════════
+let S={
+  xp:0, streak:0, correct:0, diamond:0, hp:3, maxHp:3,
+  combo:0, maxCombo:0, bossKill:0, maxStreak:0,
+  lastDate:'', apiKey:'', apiBase:'https://api.deepseek.com',
+  items:{hint:3, doubleXP:1, heal:1},
+  dailyDone:false, speedDone:0, freeDone:0, bossDone:false,
+};
+let ach={firstBlood:false,combo5:false,combo10:false,streak7:false,level5:false,boss3:false};
+let curTab='quest';
+let dailyData=null, speedData=null, bossData=null;
+let spTimer=null, spLeft=0;
+const LVLS=[{xp:0,n:'新手学徒',ico:'1'},{xp:80,n:'单词勇士',ico:'2'},{xp:250,n:'词汇骑士',ico:'3'},{xp:500,n:'语法法师',ico:'4'},{xp:900,n:'英语领主',ico:'5'},{xp:1500,n:'语言大师',ico:'6'},{xp:2500,n:'传奇译者',ico:'⭐'}];
+const WDS=[{w:'serendipity',h:'意外发现美好事物的能力',c:'名词'},{w:'resilience',h:'韧性、恢复力',c:'名词'},{w:'eloquent',h:'雄辩的、有口才的',c:'形容词'},{w:'ephemeral',h:'短暂的、转瞬即逝的',c:'形容词'},{w:'luminous',h:'发光的、明亮的',c:'形容词'},{w:'nostalgia',h:'怀旧、乡愁',c:'名词'},{w:'tenacious',h:'坚韧的、顽强的',c:'形容词'},{w:'labyrinth',h:'迷宫',c:'名词'},{w:'serene',h:'宁静的、安详的',c:'形容词'},{w:'whimsical',h:'异想天开的、古怪有趣的',c:'形容词'},{w:'melancholy',h:'忧郁、愁思',c:'名词'},{w:'solitude',h:'独处、孤独（中性或正面）',c:'名词'}];
+const HARD_WDS=[{w:'ubiquitous',h:'无处不在的',c:'形容词'},{w:'sycophant',h:'马屁精、谄媚者',c:'名词'},{w:'ephemeral',h:'短暂的',c:'形容词'},{w:'surreptitious',h:'偷偷摸摸的',c:'形容词'},{w:'juxtapose',h:'并列对比',c:'动词'}];
+
+// ═══════════ 加载/保存 ═══════════
+function load(){
+  let keys=['xp','streak','correct','diamond','hp','maxHp','combo','maxCombo','bossKill','maxStreak','lastDate','apiKey','apiBase','items','ach','dailyDone','speedDone','freeDone','bossDone'];
+  keys.forEach(k=>{let v=localStorage.getItem('wq2_'+k);if(v!==null){try{S[k]=JSON.parse(v)}catch(e){S[k]=v}}});
+  if(S.hp===undefined) S.hp=3;
+  if(S.maxHp===undefined) S.maxHp=3;
+  if(!S.items) S.items={hint:3,doubleXP:1,heal:1};
+}
+function save(){
+  Object.keys(S).forEach(k=>localStorage.setItem('wq2_'+k,typeof S[k]==='object'?JSON.stringify(S[k]):S[k]));
+}
+function saveAll(){save();updateUI()}
+function checkStreak(){
+  let t=new Date().toDateString();
+  if(S.lastDate===t) return;
+  let y=new Date(Date.now()-86400000).toDateString();
+  if(S.lastDate===y){S.streak++;if(S.streak>7&&!ach.streak7){ach.streak7=true;toast('周冠军','连续7天')}}
+  else if(S.lastDate) S.streak=0;
+  S.lastDate=t;
+  if(S.streak>S.maxStreak) S.maxStreak=S.streak;
+  save();
+}
+
+// ═══════════ UI更新 ═══════════
+function updateUI(){
+  let lvl=LVLS[0]; for(let i=LVLS.length-1;i>=0;i--){if(S.xp>=LVLS[i].xp){lvl=LVLS[i];break}}
+  let nx=LVLS[LVLS.indexOf(lvl)+1]||{xp:lvl.xp+100};
+  let pct=Math.min(100,((S.xp-lvl.xp)/(nx.xp-lvl.xp))*100);
+  document.getElementById('lvIco').textContent=lvl.ico;
+  document.getElementById('lvName').textContent=lvl.n;
+  document.getElementById('lvNext').textContent='→ '+nx.xp+'XP';
+  document.getElementById('xpFill').style.width=pct+'%';
+  document.getElementById('xpLabel').textContent=S.xp+'/'+nx.xp;
+  document.getElementById('hdStreak').textContent=S.streak;
+  document.getElementById('hdCorrect').textContent=S.correct;
+  document.getElementById('hdDiamond').textContent=S.diamond;
+  let hearts='';
+  for(let i=0;i<S.maxHp;i++) hearts+=i<S.hp?'❤️':'🖤';
+  document.getElementById('hpHearts').textContent=hearts;
+  document.getElementById('hpBar').style.width=(S.hp/S.maxHp*100)+'%';
+  // 道具
+  let ir=document.getElementById('itemsRow');
+  ir.innerHTML='';
+  if(S.items.hint>0) ir.innerHTML+=`<div class="item-badge" onclick="useHint()">💡提示 x${S.items.hint}</div>`;
+  if(S.items.doubleXP>0) ir.innerHTML+=`<div class="item-badge" onclick="useDoubleXP()">🔥双倍 x${S.items.doubleXP}</div>`;
+  if(S.items.heal>0&&S.hp<S.maxHp) ir.innerHTML+=`<div class="item-badge on" onclick="useHeal()">💊回血 x${S.items.heal}</div>`;
+  updateStats();
+}
+function updateStats(){
+  document.getElementById('stXP').textContent=S.xp;
+  document.getElementById('stDiamond').textContent=S.diamond;
+  document.getElementById('stStreak').textContent=S.maxStreak;
+  document.getElementById('stCorrect').textContent=S.correct;
+  document.getElementById('stCombo').textContent=S.maxCombo;
+  document.getElementById('stBoss').textContent=S.bossKill;
+  let al=document.getElementById('achList');
+  let all=[{k:'firstBlood',n:'初次见血',d:'首次答对'},{k:'combo5',n:'五连击',d:'连续正确5次'},{k:'combo10',n:'完美连击',d:'连续正确10次'},{k:'streak7',n:'周冠军',d:'连续打卡7天'},{k:'level5',n:'英语领主',d:'达到英语领主段位'},{k:'boss3',n:'Boss猎手',d:'击败3次Boss'}];
+  al.innerHTML=all.map(a=>`<span class="ach-chip${ach[a.k]?' done':''}">${ach[a.k]?'✅':'🔒'} ${a.n}</span>`).join('');
+  // 任务
+  document.getElementById('tasksHTML').innerHTML=`
+    ✅ 完成每日挑战 ${S.dailyDone?'✅':'▢'} <br>
+    ✅ 速翻3次 ${S.speedDone}/3 ${S.speedDone>=3?'✅':''}<br>
+    ✅ 自由练习1次 ${S.freeDone>=1?'✅':'▢'}<br>
+    ${S.dailyDone&&S.speedDone>=3&&S.freeDone>=1?'🎁 全部完成! +20💎':''}
+  `;
+  // Boss
+  let bt=document.getElementById('bossTab');
+  bt.style.display=(S.bossKill>0||S.xp>=500)?'inline':'none';
+  if(S.bossDone) bt.textContent='BOSS(已击败)';
+  else if(S.xp>=500) bt.textContent='BOSS战⚔️';
+}
+function updateNav(){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));
+  let idx={quest:0,battle:1,boss:2,free:3,stats:4};
+  document.querySelectorAll('nav button')[idx[curTab]||0].classList.add('on');
+}
+
+// ═══════════ 音效 ═══════════
+function sfx(freq,type='square',dur=.1,vol=.08){
+  try{let a=new AudioContext();let o=a.createOscillator();let g=a.createGain();o.type=type;o.frequency.value=freq;g.gain.value=vol;o.connect(g);g.connect(a.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,a.currentTime+dur);o.stop(a.currentTime+dur)}catch(e){}
+}
+function sfxGood(){sfx(880,'square',.08,.08);setTimeout(()=>sfx(1100,'square',.08,.08),80)}
+function sfxBad(){sfx(200,'sawtooth',.2,.06)}
+function sfxCombo(){sfx(660,'square',.06,.1);setTimeout(()=>sfx(880,'square',.06,.1),70);setTimeout(()=>sfx(1100,'square',.06,.1),140)}
+function sfxLevelUp(){sfx(440,'square',.1,.1);setTimeout(()=>sfx(660,'square',.1,.1),100);setTimeout(()=>sfx(880,'square',.1,.15),200)}
+
+// ═══════════ 效果 ═══════════
+function toast(title,desc){
+  let t=document.getElementById('toast');
+  t.innerHTML=`<div class="ico">🏆</div><div class="txt">${title}</div><div style="font-size:11px;color:#888">${desc}</div>`;
+  t.classList.remove('show');void t.offsetWidth;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+function popXP(n){
+  let p=document.getElementById('xpPop');
+  p.textContent='+'+n+' XP';
+  p.classList.remove('show');void p.offsetWidth;p.classList.add('show');
+  setTimeout(()=>p.classList.remove('show'),800);
+}
+function showCombo(n){
+  if(n<3) return;
+  let c=document.getElementById('comboFloat');
+  document.getElementById('comboNum').textContent=n+'x';
+  c.classList.remove('show');void c.offsetWidth;c.classList.add('show');
+  if(n===5&&!ach.combo5){ach.combo5=true;toast('五连击','连续正确5次')}
+  if(n===10&&!ach.combo10){ach.combo10=true;toast('完美连击','连续正确10次')}
+}
+
+// ═══════════ 增益 ═══════════
+let _doubleXP=false;
+function useHint(){
+  if(S.items.hint<=0) return;
+  if(curTab==='quest'&&dailyData){S.items.hint--;document.getElementById('dailyInput').value=dailyData.hint||dailyData.word.h;}
+  if(curTab==='battle'&&speedData){S.items.hint--;document.getElementById('speedInput').value=speedData.hint||speedData.word.w;}
+  saveAll();
+}
+function useDoubleXP(){if(S.items.doubleXP>0){S.items.doubleXP--;_doubleXP=true;saveAll();alert('下次提交获得双倍经验！')}}
+function useHeal(){if(S.items.heal>0&&S.hp<S.maxHp){S.items.heal--;S.hp=Math.min(S.maxHp,S.hp+1);saveAll()}}
+
+// ═══════════ 体力 ═══════════
+function loseHP(){
+  S.hp--; saveAll();
+  if(S.hp<=0){
+    S.hp=S.maxHp; S.combo=0;
+    toast('体力耗尽','连击中断，体力已恢复');
+  }
+}
+
+// ═══════════ 奖励 ═══════════
+function giveReward(baseXP,isCorrect){
+  if(!isCorrect){loseHP();sfxBad();S.combo=0;if(baseXP>0) popXP(baseXP) ;addXP(baseXP);return}
+  sfxGood();S.combo++;S.correct++;
+  if(S.combo>3) sfxCombo();
+  if(S.combo>S.maxCombo) S.maxCombo=S.combo;
+  if(S.combo===3){S.items.hint++;toast('获得道具','💡提示x1')}
+  if(S.combo===7){S.items.doubleXP++;toast('获得道具','🔥双倍经验x1')}
+  if(S.combo%5===0){S.heal=Math.min(S.maxHp,S.hp+1);saveAll()}
+  showCombo(S.combo);
+  if(!ach.firstBlood){ach.firstBlood=true;toast('初次见血','首次答对！')}
+  let xp=baseXP*(_doubleXP?2:1);
+  _doubleXP=false;
+  popXP(xp);addXP(xp);
+  S.diamond+=Math.floor(xp/10);
+  if(S.xp>=100&&S.xp-xp<100) sfxLevelUp();
+  if(S.xp>=500&&!ach.level5){ach.level5=true;toast('英语领主','达到Lv.5')}
+  saveAll();
+  // 每日任务
+  if(curTab==='quest') S.dailyDone=true;
+  if(curTab==='battle'){S.speedDone++;if(S.speedDone>=3&&S.dailyDone&&S.freeDone>=1){S.diamond+=20;toast('每日任务完成','+20💎')}}
+  if(curTab==='free') S.freeDone++;
+}
+function addXP(n){S.xp+=n;saveAll();updateUI()}
+
+// ═══════════ 每日挑战 ═══════════
+function newDaily(){
+  let w=WDS[Math.floor(Math.random()*WDS.length)];
+  let t=Math.floor(Math.random()*3);
+  let hint,answer;
+  if(t===0){hint=`用英文解释"${w.w}"（简单描述即可）`;answer=w.h}
+  else if(t===1){hint=`"${w.w}" 的中文意思？`;answer=w.h}
+  else{hint=`用 "${w.w}" 写一个英文句子`;answer='open'}
+  dailyData={word:w,type:t,answer:answer,hint:hint};
+  document.getElementById('dailyWord').textContent=w.w;
+  document.getElementById('dailyHint').textContent=hint;
+  document.getElementById('dailyInput').value='';
+  document.getElementById('dailyResult').classList.remove('show');
+}
+async function submitDaily(){
+  if(!S.apiKey){showSettings();return}
+  let inp=document.getElementById('dailyInput').value.trim();
+  if(!inp) return;
+  let res=await ai(`题目：单词"${dailyData.word.w}"，要求：${dailyData.hint}\n学生答案：${inp}\n严格打分满分100。意思对就给80+，别抠字眼。格式：分数/100\n点评：...`);
+  if(!res) return;
+  let sc=parseInt((res.match(/(\d+)\/100/)||[0,0])[1]);
+  let cls=sc>=80?'good':sc>=50?'ok':'bad';
+  document.getElementById('dailyResult').innerHTML=`<div class="rs ${cls}">${sc}/100</div>${res.replace(/.*\/100\n?/,'')}`;
+  document.getElementById('dailyResult').classList.add('show');
+  giveReward(25,sc>=80);
+  if(sc>=80){S.items.hint=Math.min(9,S.items.hint+1)}
+  setTimeout(newDaily,1500);
+}
+
+// ═══════════ 速翻 ═══════════
+function newSpeed(){
+  let w=WDS[Math.floor(Math.random()*WDS.length)];
+  let cn=Math.random()>.5;
+  let dis=cn?w.h:w.w;
+  let hint=cn?`翻译成英文`:`翻译成中文`;
+  speedData={word:w,hint:hint,isCN:cn};
+  document.getElementById('speedWord').textContent=dis;
+  document.getElementById('speedHint').textContent=hint;
+  document.getElementById('speedInput').value='';
+  document.getElementById('speedResult').classList.remove('show');
+  startTimer();
+}
+function startTimer(){
+  clearInterval(spTimer);spLeft=30;
+  let fill=document.getElementById('timerFill');
+  let bar=document.getElementById('timerBar');
+  bar.classList.add('on');bar.classList.remove('urg');fill.style.width='100%';
+  spTimer=setInterval(()=>{
+    spLeft--; let p=spLeft/30*100; fill.style.width=p+'%';
+    if(spLeft<=8){bar.classList.add('urg')}
+    if(spLeft<=0){clearInterval(spTimer);bar.classList.remove('on','urg');autoSpeed()}
+  },1000);
+}
+async function submitSpeed(){
+  clearInterval(spTimer);
+  document.getElementById('timerBar').classList.remove('on','urg');
+  if(!S.apiKey){showSettings();return}
+  let inp=document.getElementById('speedInput').value.trim();
+  if(!inp) return;
+  let res=await ai(`翻译评判：要求"${speedData.hint}：${speedData.isCN?speedData.word.h:speedData.word.w}"，翻译："${inp}"。意思对就给高分。格式：分数/100 点评：...`);
+  if(!res) return;
+  let sc=parseInt((res.match(/(\d+)\/100/)||[0,0])[1]);
+  let cls=sc>=80?'good':sc>=50?'ok':'bad';
+  document.getElementById('speedResult').innerHTML=`<div class="rs ${cls}">${sc}/100</div>${res.replace(/.*\/100\n?/,'')}`;
+  document.getElementById('speedResult').classList.add('show');
+  let bonus=Math.floor(spLeft/3);
+  giveReward(15+bonus,sc>=80);
+  setTimeout(newSpeed,1500);
+}
+function autoSpeed(){
+  let inp=document.getElementById('speedInput').value.trim();
+  if(!inp){giveReward(0,false);newSpeed();return}
+  submitSpeed();
+}
+
+// ═══════════ BOSS ═══════════
+function newBoss(){
+  let w=HARD_WDS[Math.floor(Math.random()*HARD_WDS.length)];
+  let t=Math.floor(Math.random()*2);
+  let hint=t===0?`用英文解释"${w.w}"，用完整句子`:`用"${w.w}"写一个包含复杂从句的英文句子`;
+  bossData={word:w,hint:hint};
+  document.getElementById('bossWord').textContent=w.w;
+  document.getElementById('bossHint').textContent=hint;
+  document.getElementById('bossInput').value='';
+  document.getElementById('bossResult').classList.remove('show');
+  document.getElementById('bossCard').style.display='block';
+}
+async function submitBoss(){
+  if(!S.apiKey){showSettings();return}
+  let inp=document.getElementById('bossInput').value.trim();
+  if(!inp) return;
+  let res=await ai(`Boss战评判：单词"${bossData.word.w}"(${bossData.word.h})，要求：${bossData.hint}\n答案：${inp}\n严格评分。格式：分数/100 点评：...`);
+  if(!res) return;
+  let sc=parseInt((res.match(/(\d+)\/100/)||[0,0])[1]);
+  let cls=sc>=70?'good':sc>=40?'ok':'bad';
+  document.getElementById('bossResult').innerHTML=`<div class="rs ${cls}">${sc}/100</div>${res.replace(/.*\/100\n?/,'')}`;
+  document.getElementById('bossResult').classList.add('show');
+  if(sc>=70){
+    S.bossKill++;S.bossDone=true;
+    if(S.bossKill>=3&&!ach.boss3){ach.boss3=true;toast('Boss猎手','击败3次Boss')}
+    giveReward(50,true);
+    S.items.doubleXP=Math.min(9,S.items.doubleXP+1);
+    S.items.heal=Math.min(9,S.items.heal+1);
+  }else{
+    giveReward(10,false);
+  }
+  saveAll();
+  setTimeout(()=>{document.getElementById('bossCard').style.display='none';switchTab('quest');updateNav()},2000);
+}
+
+// ═══════════ 自由练习 ═══════════
+async function submitFree(){
+  if(!S.apiKey){showSettings();return}
+  let w=document.getElementById('freeWord').value.trim();
+  let s=document.getElementById('freeSent').value.trim();
+  if(!w||!s) return;
+  let res=await ai(`用单词"${w}"造句："${s}"。打分满分100。意思对就给高分别苛刻。格式：分数/100 点评：...`);
+  if(!res) return;
+  let sc=parseInt((res.match(/(\d+)\/100/)||[0,0])[1]);
+  let cls=sc>=80?'good':sc>=50?'ok':'bad';
+  document.getElementById('freeResult').innerHTML=`<div class="rs ${cls}">${sc}/100</div>${res.replace(/.*\/100\n?/,'')}`;
+  document.getElementById('freeResult').classList.add('show');
+  giveReward(10,sc>=80);
+}
+
+// ═══════════ AI ═══════════
+async function ai(prompt){
+  try{
+    let r=await fetch(S.apiBase+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+S.apiKey},body:JSON.stringify({model:'deepseek-chat',messages:[{role:'user',content:prompt}],max_tokens:250,temperature:.7})});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return (await r.json()).choices[0].message.content;
+  }catch(e){alert('请求失败: '+e.message);return null}
+}
+
+// ═══════════ 导航 ═══════════
+function switchTab(t){
+  curTab=t;
+  if(t==='memorize'){memBuildQueue();memUpdateCurve();}
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('on'));
+  let idx={quest:0,battle:1,boss:2,free:3,stats:4};
+  let btns=document.querySelectorAll('.tabs button');
+  if(btns[idx[t]]) btns[idx[t]].classList.add('on');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  let pnMap={memorize:'pnMemorize'};let pnId=pnMap[t]||('pn'+t.charAt(0).toUpperCase()+t.slice(1));document.getElementById(pnId).classList.add('on');
+  updateNav();
+  if(t==='stats') updateStats();
+  if(t==='boss'&&!S.bossDone) newBoss();
+}
+function showSettings(){document.getElementById('settingsOverlay').classList.add('show');document.getElementById('apiKeyInp').value=S.apiKey;document.getElementById('apiBaseInp').value=S.apiBase}
+function closeSettings(){document.getElementById('settingsOverlay').classList.remove('show')}
+function saveSettings(){
+  S.apiKey=document.getElementById('apiKeyInp').value.trim();
+  S.apiBase=document.getElementById('apiBaseInp').value.trim();
+  save();closeSettings();
+}
+
+// ═══════════ 回车提交 ═══════════
+document.getElementById('dailyInput').addEventListener('keydown',e=>{if(e.key==='Enter')submitDaily()});
+document.getElementById('speedInput').addEventListener('keydown',e=>{if(e.key==='Enter')submitSpeed()});
+document.getElementById('bossInput').addEventListener('keydown',e=>{if(e.key==='Enter')submitBoss()});
+
+// 启动
+load();
+checkStreak();
+updateUI();
+if(!S.apiKey) showSettings();
+newDaily();
+newSpeed();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js')}
+
+// ─── 背诵模块 ───
+const MEM_DECKS = {
+  ky1:'考研一',ky2:'考研二',npee:'考研大纲',cet4:'四级',cet6:'六级',
+  toefl:'托福',toefl_only:'托福独有',gre:'GRE',gre_red:'GRE红宝书',
+  tem48:'专四专八',tem8_star:'专八星标',zhongkao:'中考'
+};
+const MEM_DECK_ORDER = ['ky1','ky2','npee','cet4','cet6','toefl','toefl_only','gre','gre_red','tem48','tem8_star','zhongkao'];
+const CDN = 'https://cdn.jsdelivr.net/gh/d1470361707/wordquest@main/';
+let memDeck='ky1', memMode='review', memFlipped=false, memQueue=[], memIdx=0;
+let memWords={}, memState={};
+
+function memLoadWords(){
+  let k = memDeck;
+  if(memWords[k]) return Promise.resolve(memWords[k]);
+  return fetch(CDN+'vocab_'+k+'.json').then(r=>r.json()).then(d=>{
+    memWords[k]=d; return d;
+  });
+}
+function memLoadState(){
+  try{let d=localStorage.getItem('mem_state');if(d) memState=JSON.parse(d)}catch(e){}
+}
+function memSaveState(){localStorage.setItem('mem_state',JSON.stringify(memState))}
+function memKey(w){return memDeck+':'+w.w}
+
+function memCalcInterval(key,quality){
+  let m=memState[key]||{interval:0,ease:2.5,reps:0};
+  if(quality<2){m.interval=1;m.reps=0}
+  else if(m.reps===0){m.interval=1;m.reps=1}
+  else if(m.reps===1){m.interval=2;m.reps=2}
+  else{m.interval=Math.round(m.interval*m.ease);m.reps++}
+  m.ease=Math.max(1.3,m.ease+(0.1-(3-quality)*(0.08+(3-quality)*0.02)));
+  m.lastReview=new Date().toDateString();
+  m.nextReview=new Date(Date.now()+m.interval*86400000).toDateString();
+  memState[key]=m; memSaveState(); return m;
+}
+
+function memGetReviewQueue(words){
+  let review=[];
+  words.forEach(w=>{
+    let m=memState[memKey(w)];
+    if(m&&m.nextReview&&new Date(m.nextReview)<=new Date()) review.push(w);
+  });
+  return review;
+}
+function memBuildQueue(){
+  memLoadWords().then(words=>{
+    if(memMode==='review') memQueue=memGetReviewQueue(words);
+    else if(memMode==='learn') memQueue=words.filter(w=>!memState[memKey(w)]).slice(0,10);
+    else memQueue=[...words];
+    memIdx=0; memFlipped=false;
+    if(memQueue.length===0){
+      document.getElementById('memCard').style.display='none';
+      document.getElementById('memBtns').style.display='none';
+    }else{
+      document.getElementById('memCard').style.display='flex';
+      memShowCard();
+    }
+    memUpdateProgress();
+    memUpdateCurve();
+  });
+}
+function memShowCard(){
+  let w=memQueue[memIdx];
+  document.getElementById('memWord').textContent=w.w;
+  document.getElementById('memPhonetic').textContent=w.p||'';
+  document.getElementById('memMeaning').textContent=w.m||'';
+  document.getElementById('memMeaning').style.display='none';
+  document.querySelector('#memCard .fc-tap').style.display='block';
+  document.getElementById('memBtns').style.display='none';
+  memFlipped=false;
+  memUpdateProgress();
+}
+function memFlip(){
+  if(memFlipped) return;
+  document.getElementById('memMeaning').style.display='block';
+  document.querySelector('#memCard .fc-tap').style.display='none';
+  document.getElementById('memBtns').style.display='flex';
+  memFlipped=true;
+}
+function memRate(q){
+  let w=memQueue[memIdx];
+  memCalcInterval(memKey(w),q);
+  memIdx++; memFlipped=false;
+  if(memIdx>=memQueue.length){
+    document.getElementById('memCard').style.display='none';
+    document.getElementById('memBtns').style.display='none';
+  }else{memShowCard()}
+  memUpdateProgress();
+}
+function memUpdateProgress(){
+  let total=memQueue.length;
+  document.getElementById('memProgLabel').textContent=(memIdx+1)+'/'+total;
+  document.getElementById('memProgBar').style.width=total>0?((memIdx+1)/total*100)+'%':'0%';
+}
+function memSetMode(m){
+  memMode=m;
+  document.querySelectorAll('.mem-mode-row button').forEach(b=>b.classList.remove('on'));
+  let idx={review:0,learn:1,all:2};
+  document.querySelectorAll('.mem-mode-row button')[idx[m]].classList.add('on');
+  memBuildQueue();
+}
+function memSetDeck(d){
+  memDeck=d;
+  document.querySelectorAll('.mem-deck-row button').forEach(b=>b.classList.remove('on'));
+  let b=document.querySelector('.mem-deck-row button[data-memdeck="'+d+'"]');
+  if(b) b.classList.add('on');
+  memBuildQueue();
+}
+function memUpdateCurve(){
+  let intervals=[1,2,4,7,15,30];
+  let counts=new Array(6).fill(0);
+  memLoadWords().then(words=>{
+    words.forEach(w=>{
+      let m=memState[memKey(w)]; if(!m) return;
+      intervals.forEach((iv,i)=>{if(m.interval>=iv) counts[i]++});
+    });
+    let max=Math.max(...counts,1);
+    document.getElementById('memCurve').innerHTML=intervals.map((iv,i)=>{
+      let h=Math.max(4,counts[i]/max*55);
+      return '<div class="mem-curve-bar'+(counts[i]>0?' done':'')+'" style="height:'+h+'px"><div class="lbl">'+iv+'天</div></div>';
+    }).join('');
+  });
+}
+(function initMem(){
+  memLoadState();
+  let row=document.getElementById('memDeckRow');
+  MEM_DECK_ORDER.forEach(d=>{
+    let b=document.createElement('button');
+    b.textContent=MEM_DECKS[d];
+    b.setAttribute('data-memdeck',d);
+    if(d===memDeck) b.classList.add('on');
+    b.onclick=function(){memSetDeck(d)};
+    row.appendChild(b);
+  });
+  memBuildQueue();
+})();
+
+</script>
+</body>
+</html>
